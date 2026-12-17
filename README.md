@@ -125,11 +125,13 @@ Restart=always
 
 ## Building
 
-hytte-bot uses `hyttechat.com/hytte/pkg/client` and `pkg/e2e`. Until those
-are released, `go.mod` points at a sibling checkout of hytte:
+```sh
+go install hyttechat.com/hytte-bot@latest
+```
+
+Or build from source:
 
 ```sh
-git clone https://github.com/hytte-chat/hytte
 git clone https://github.com/hytte-chat/hytte-bot
 cd hytte-bot && go build .
 ```

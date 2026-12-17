@@ -1,8 +1,6 @@
 name: ci
 
-# Pull requests and pushes to main: gofmt, vet and tests with the race
-# detector. Until hytte publishes pkg/client, go.mod replaces
-# hyttechat.com/hytte with ../hytte, so core is checked out next to the bot.
+# Pull requests and pushes to main: gofmt, vet and tests with the race detector.
 on:
   push:
     branches:
@@ -15,26 +13,16 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: hytte-bot
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: hytte-bot
-          persist-credentials: false
-      - name: Checkout hytte (pkg/client, pkg/e2e)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: hytte-chat/hytte
-          path: hytte
           persist-credentials: false
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: hytte-bot/go.mod
-          cache-dependency-path: hytte-bot/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)

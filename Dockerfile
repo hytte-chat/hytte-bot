@@ -2,9 +2,6 @@
 #
 #   docker run -v hytte-bot:/config -e HYTTE_BOT_CONFIG=/config/bot.json \
 #     ghcr.io/hytte-chat/hytte-bot send -c deploys "hello"
-#
-# Until hytte publishes pkg/client, build with the hytte checkout as a named
-# context:  docker buildx build --build-context hytte=../hytte .
 ARG BUILDPLATFORM=linux/amd64
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 
@@ -13,8 +10,7 @@ ARG TARGETARCH
 ARG TARGETVARIANT
 ARG VERSION=dev
 
-COPY --from=hytte . /src/hytte
-WORKDIR /src/hytte-bot
+WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
