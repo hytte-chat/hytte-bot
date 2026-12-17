@@ -1,0 +1,84 @@
+# hytte-bot bridge configuration.
+#
+#   hytte-bot bridge examples/bridge.yaml
+#
+# Each route maps one webhook URL path to a hytte channel the bot is a member
+# of (add it in Admin → Bots). Messages are encrypted on this machine; the
+# hytte server only ever sees ciphertext.
+#
+# Secrets: write them inline or as env:NAME to read an environment variable.
+# Every route needs one, unless you set insecure_no_auth: true (testing only).
+
+# Keep the bridge on localhost or a private network, behind your reverse
+# proxy if the webhook senders are on the internet.
+listen: 127.0.0.1:8090
+
+routes:
+  # GitHub: Settings → Webhooks → Payload URL https://bridge.example.com/github,
+  # content type application/json, and the same secret.
+  - path: /github
+    type: github
+    channel: deploys
+    secret: env:GITHUB_WEBHOOK_SECRET
+    events: [push, pull_request, release, workflow_run, issues]
+
+  # GitLab: Settings → Webhooks, "Secret token" = secret.
+  - path: /gitlab
+    type: gitlab
+    channel: deploys
+    secret: env:GITLAB_WEBHOOK_TOKEN
+    events: ["Push Hook", "Merge Request Hook", "Pipeline Hook", "Release Hook"]
+
+  # Forgejo / Gitea (type gitea works too): Settings → Webhooks → Forgejo,
+  # with the same secret (signed with HMAC-SHA256).
+  - path: /forgejo
+    type: forgejo
+    channel: dev
+    secret: env:FORGEJO_WEBHOOK_SECRET
+
+  # Prometheus Alertmanager:
+  #   receivers:
+  #     - name: hytte
+  #       webhook_configs:
+  #         - url: http://127.0.0.1:8090/alertmanager
+  #           send_resolved: true
+  #           http_config:
+  #             authorization:
+  #               credentials: <secret>
+  - path: /alertmanager
+    type: alertmanager
+    channel: alerts
+    secret: env:ALERTMANAGER_TOKEN
+
+  # Grafana: Alerting → Contact points → Webhook, URL http://…/grafana,
+  # Authorization header "Bearer <secret>" (or basic auth with it as password).
+  - path: /grafana
+    type: grafana
+    channel: alerts
+    secret: env:GRAFANA_TOKEN
+
+  # Anything that can POST JSON. Authenticate with "Authorization: Bearer
+  # <secret>" or an X-Hytte-Token header. Without a template, a top-level
+  # "text"/"message"/"content" field is posted as Markdown; otherwise the
+  # JSON is shown as a code block.
+  #
+  #   curl -H "Authorization: Bearer $TOKEN" -d '{"text":"Backup done ✅"}' \
+  #        http://127.0.0.1:8090/backup
+  - path: /backup
+    type: generic
+    channel: ops
+    secret: env:BACKUP_TOKEN
+
+  # Templates (any type) receive the JSON payload. Helpers: md (escape
+  # untrusted text), firstLine, trunc N, short (commit SHA), upper, lower,
+  # join SEP LIST, default DEF VALUE, json, event. Empty output posts nothing.
+  - path: /uptime
+    type: generic
+    channel: ops
+    secret: env:UPTIME_TOKEN
+    template: |
+      {{- if eq .status "down" -}}
+      🔴 **{{ md .monitor }}** is down: {{ md (default "no details" .reason) }}
+      {{- else if eq .status "up" -}}
+      🟢 **{{ md .monitor }}** is back up
+      {{- end -}}
