@@ -123,6 +123,14 @@ Restart=always
   (`pins.json` next to the key file) and won't share channel keys with a user
   whose key changed.
 
+## Updating
+
+```sh
+hytte-bot --update     # or: hytte-bot update
+```
+
+Checks GitHub Releases, verifies the Ed25519 signature (`checksums.txt.sig`) and SHA-256 checksum, and replaces the binary in place.
+
 ## Building
 
 ```sh

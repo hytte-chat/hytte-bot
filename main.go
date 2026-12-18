@@ -26,9 +26,21 @@ import (
 	"hyttechat.com/hytte-bot/internal/config"
 	"hyttechat.com/hytte/pkg/client"
 	"hyttechat.com/hytte/pkg/e2e"
+	"hyttechat.com/hytte/pkg/update"
 )
 
-var version = "dev"
+var (
+	version          = "dev"
+	releasePubKeyHex = "790aeec464373a158ce257bb90adc5b84c3a2e8c7b56fbdd9f71078ac79a0825"
+)
+
+func newUpdater() *update.Client {
+	return &update.Client{
+		Repo:       "hytte-chat/hytte-bot",
+		BinaryName: "hytte-bot",
+		PubKeyHex:  releasePubKeyHex,
+	}
+}
 
 const usage = `hytte-bot — end-to-end encrypted bot client for hytte
 
@@ -39,6 +51,7 @@ Usage:
   hytte-bot whoami
   hytte-bot channels
   hytte-bot export-key
+  hytte-bot update [--update]
   hytte-bot version
 
 Every command accepts --config PATH (default: %s,
@@ -74,6 +87,8 @@ func main() {
 		err = cmdChannels(ctx, args)
 	case "export-key":
 		err = cmdExport(args)
+	case "update", "--update":
+		err = newUpdater().Run(ctx, version, os.Stdout)
 	case "version", "--version", "-v":
 		fmt.Println("hytte-bot", version)
 	case "help", "--help", "-h":

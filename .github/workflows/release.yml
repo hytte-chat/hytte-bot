@@ -48,3 +48,5 @@ jobs:
           args: release --clean --release-notes ${{ runner.temp }}/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HYTTE_RELEASE_SIGNING_KEY: ${{ secrets.HYTTE_RELEASE_SIGNING_KEY }}
+          HYTTE_RELEASE_PUBKEY: ${{ vars.HYTTE_RELEASE_PUBKEY }}

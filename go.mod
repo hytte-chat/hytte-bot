@@ -2,7 +2,7 @@ module hyttechat.com/hytte-bot
 
 go 1.26.10
 
-require hyttechat.com/hytte v1.0.7
+require hyttechat.com/hytte v1.1.0
 
 require (
 	github.com/coder/websocket v1.8.16 // indirect

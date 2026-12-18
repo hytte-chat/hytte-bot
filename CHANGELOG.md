@@ -6,6 +6,14 @@ All notable changes to hytte-bot are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### Added
+- **Signed self-updates (`hytte-bot --update` / `hytte-bot update`):** Download, verify (Ed25519 `checksums.txt.sig` + SHA-256 via `hyttechat.com/hytte/pkg/update`), and install the latest `hytte-bot` release in place.
+- Ed25519 release checksum signatures (`checksums.txt.sig`) alongside Sigstore cosign bundles in GitHub Releases.
+
+## [0.1.0] - 2026-12-17
+
 ### Added
 
 - `hytte-bot init`: generates the bot's X25519/Ed25519 identity locally,

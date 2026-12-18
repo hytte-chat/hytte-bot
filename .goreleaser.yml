@@ -12,7 +12,7 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X main.version={{ .Tag }}
+      - -s -w -X main.version={{ .Tag }}{{ if .Env.HYTTE_RELEASE_PUBKEY }} -X main.releasePubKeyHex={{ .Env.HYTTE_RELEASE_PUBKEY }}{{ end }}
     mod_timestamp: "{{ .CommitTimestamp }}"
     goos: [linux, darwin, windows, freebsd]
     goarch: [amd64, arm64, arm]
@@ -44,6 +44,16 @@ signs:
     cmd: cosign
     signature: "${artifact}.sigstore.json"
     args: ["sign-blob", "--bundle=${signature}", "${artifact}", "--yes"]
+    artifacts: checksum
+    output: true
+  - id: ed25519
+    cmd: go
+    signature: "${artifact}.sig"
+    args:
+      - run
+      - hyttechat.com/hytte/cmd/signrelease
+      - "${artifact}"
+      - "${signature}"
     artifacts: checksum
     output: true
 
