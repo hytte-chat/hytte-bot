@@ -70,6 +70,29 @@ func escape(s string, lineStart bool) string {
 // mdInline is md for single-line contexts (newlines become spaces).
 func mdInline(s string) string { return escape(strings.Join(strings.Fields(s), " "), false) }
 
+// mdCodeInline sanitizes untrusted text for use inside a Markdown inline code
+// span (`...`): strips control characters, collapses whitespace/newlines so
+// blank lines cannot close the span, replaces backticks, and defuses @mentions.
+func mdCodeInline(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r == '`':
+			b.WriteByte('\'')
+		case r == '@':
+			b.WriteString("@\u200b")
+		case r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f):
+			if r == '\n' || r == '\r' || r == '\t' {
+				b.WriteByte(' ')
+			}
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
 // shortSHA is the 7-character abbreviation of a commit ID.
 func shortSHA(id string) string { return id[:min(7, len(id))] }
 

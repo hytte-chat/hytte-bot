@@ -25,6 +25,7 @@ const (
 	EnvKey    = "HYTTE_BOT_KEY"    // base64 key file contents (CI)
 	EnvServer = "HYTTE_SERVER"
 	EnvToken  = "HYTTE_BOT_TOKEN"
+	EnvPins   = "HYTTE_BOT_PINS" // pinned user keys for CI: a pins.json path or its JSON (L-8)
 )
 
 // ErrNotInitialized means there is no key file yet.
@@ -38,6 +39,9 @@ type Bot struct {
 	KeyID    int64  `json:"keyId"`
 	DH       string `json:"dh"`   // PKCS#8 X25519 private key, base64
 	Sign     string `json:"sign"` // PKCS#8 Ed25519 private key, base64
+	// Pins are other users' pinned identity keys, embedded by export-key so
+	// CI runs (HYTTE_BOT_KEY) don't trust whatever keys the server shows (L-8).
+	Pins json.RawMessage `json:"pins,omitempty"`
 
 	// Path is where the config was loaded from ("" when from HYTTE_BOT_KEY).
 	Path string `json:"-"`
@@ -146,6 +150,35 @@ func (b *Bot) Export() (string, error) {
 		return "", err
 	}
 	return base64.StdEncoding.EncodeToString(data), nil
+}
+
+// InlinePins returns pinned keys for an env-only (CI) config: HYTTE_BOT_PINS
+// (a file path or the JSON itself) wins over pins embedded by export-key.
+// It returns nil when there are none.
+func (b *Bot) InlinePins() ([]byte, error) {
+	if v := strings.TrimSpace(os.Getenv(EnvPins)); v != "" {
+		if strings.HasPrefix(v, "{") {
+			return []byte(v), nil
+		}
+		data, err := os.ReadFile(v)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", EnvPins, err)
+		}
+		return data, nil
+	}
+	if len(b.Pins) > 0 && string(b.Pins) != "null" {
+		return b.Pins, nil
+	}
+	return nil, nil
+}
+
+// SeenPath is where the replay guard (envelope UUIDs seen) is kept, next
+// to pins.json ("" for env-only configs).
+func (b *Bot) SeenPath() string {
+	if b.Path == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(b.Path), "seen.json")
 }
 
 // PinsPath is where pinned identity keys of other users are kept, next to

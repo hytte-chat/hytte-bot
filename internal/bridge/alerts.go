@@ -93,7 +93,7 @@ func formatAlerts(g alertGroup, title string) string {
 		fmt.Fprintf(&b, "✅ **RESOLVED: %s**", mdInline(title))
 	}
 	if sev := g.CommonLabels["severity"]; sev != "" {
-		fmt.Fprintf(&b, " · severity `%s`", mdInline(sev))
+		fmt.Fprintf(&b, " · severity `%s`", mdCodeInline(sev))
 	}
 	if firing > 0 && resolved > 0 {
 		fmt.Fprintf(&b, " · %d resolved", resolved)
@@ -122,7 +122,7 @@ func formatAlerts(g alertGroup, title string) string {
 		}
 		fmt.Fprintf(&b, "\n- %s %s", icon, mdInline(truncate(text, 300)))
 		if lbl := labelSummary(a.Labels, g.CommonLabels); lbl != "" {
-			fmt.Fprintf(&b, " `%s`", strings.ReplaceAll(lbl, "`", "'"))
+			fmt.Fprintf(&b, " `%s`", mdCodeInline(lbl))
 		}
 		if a.ValueString != "" {
 			fmt.Fprintf(&b, " — %s", mdInline(truncate(a.ValueString, 200)))

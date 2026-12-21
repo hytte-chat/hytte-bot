@@ -55,3 +55,44 @@ func TestSaveLoadExport(t *testing.T) {
 		t.Fatalf("env config = %+v, %v", env, err)
 	}
 }
+
+// L-8: CI configs carry pinned user keys (embedded by export-key, or via
+// HYTTE_BOT_PINS) instead of trusting whatever the server shows each run.
+func TestInlinePins(t *testing.T) {
+	b := &Bot{}
+	t.Setenv(EnvPins, "")
+	if p, err := b.InlinePins(); err != nil || p != nil {
+		t.Fatalf("no pins: %q %v", p, err)
+	}
+	b.Pins = []byte(`{"alice":{"dh":"a","sign":"b"}}`)
+	if p, _ := b.InlinePins(); string(p) != string(b.Pins) {
+		t.Fatalf("embedded pins = %q", p)
+	}
+	t.Setenv(EnvPins, `{"bob":{"dh":"c","sign":"d"}}`)
+	if p, _ := b.InlinePins(); string(p) != `{"bob":{"dh":"c","sign":"d"}}` {
+		t.Fatalf("env JSON pins = %q", p)
+	}
+	path := filepath.Join(t.TempDir(), "pins.json")
+	if err := os.WriteFile(path, []byte(`{"carol":{"dh":"e","sign":"f"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvPins, path)
+	if p, _ := b.InlinePins(); string(p) != `{"carol":{"dh":"e","sign":"f"}}` {
+		t.Fatalf("env file pins = %q", p)
+	}
+	// Embedded pins survive an export/load round trip.
+	b.Server, b.Token, b.DH, b.Sign = "https://x", "hytte_bot_x", "dh", "sign"
+	enc, err := b.Export()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvKey, enc)
+	t.Setenv(EnvPins, "")
+	got, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := got.InlinePins(); string(p) != `{"alice":{"dh":"a","sign":"b"}}` {
+		t.Fatalf("round-tripped pins = %q", p)
+	}
+}

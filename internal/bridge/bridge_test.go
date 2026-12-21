@@ -106,6 +106,11 @@ func TestGitHub(t *testing.T) {
 	if len(fs.posts) != 1 {
 		t.Errorf("duplicate delivery posted again: %d posts", len(fs.posts))
 	}
+	// The same signed body replayed under a fresh delivery ID: still once.
+	replay := map[string]string{"X-GitHub-Event": "push", "X-Hub-Signature-256": hdr["X-Hub-Signature-256"], "X-GitHub-Delivery": "d-forged"}
+	if w := post(h, "/gh", ghPush, replay); w.Code != http.StatusOK || len(fs.posts) != 1 {
+		t.Errorf("replayed body with new delivery ID: %d, %d posts", w.Code, len(fs.posts))
+	}
 
 	pr := `{"action":"closed","number":7,"sender":{"login":"mona"},"repository":{"full_name":"o/r","html_url":"https://github.com/o/r"},
 	        "pull_request":{"number":7,"title":"Add bots","html_url":"https://github.com/o/r/pull/7","merged":true,"base":{"ref":"main"}}}`
@@ -312,5 +317,51 @@ func TestMarkdownHelpers(t *testing.T) {
 	}
 	if got := link("x", "https://e.com/a (b)"); got != "[x](https://e.com/a%20%28b%29)" {
 		t.Errorf("link escaping = %q", got)
+	}
+}
+
+func TestRejectUnexpandedEnvSecret(t *testing.T) {
+	for _, secret := range []string{"${GITHUB_WEBHOOK_SECRET}", "${ALERTMANAGER_TOKEN}", "$MY_SECRET"} {
+		cfg := &Config{Routes: []Route{{Path: "/gh", Type: "github", Channel: "deploys", Secret: secret}}}
+		if err := cfg.Prepare(); err == nil {
+			t.Errorf("Prepare accepted unexpanded placeholder secret %q", secret)
+		}
+	}
+	// Normal secrets containing '$' in the middle should still be allowed.
+	cfg := &Config{Routes: []Route{{Path: "/gh", Type: "github", Channel: "deploys", Secret: "p@ss$word123"}}}
+	if err := cfg.Prepare(); err != nil {
+		t.Errorf("Prepare rejected normal secret containing $: %v", err)
+	}
+}
+
+func TestAlertLabelNoCodeSpanBreakout(t *testing.T) {
+	g := alertGroup{
+		CommonLabels: map[string]string{"alertname": "HighLatency"},
+		Alerts: []alert{
+			{
+				Status: "firing",
+				Labels: map[string]string{
+					"alertname": "HighLatency",
+					"path":      "/a\n\n[Re-authenticate](https://evil.example/sso) @channel `evil`",
+				},
+				Annotations: map[string]string{"summary": "latency high"},
+			},
+			{
+				Status: "firing",
+				Labels: map[string]string{"alertname": "HighLatency", "path": "/b"},
+			},
+		},
+	}
+	out := formatAlerts(g, "")
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "[Re-authenticate]") {
+			t.Fatalf("label broke out onto its own line:\n%s", out)
+		}
+	}
+	if strings.Contains(out, "@channel") {
+		t.Fatalf("@channel was not defused in alert label:\n%s", out)
+	}
+	if strings.Contains(out, "`evil`") {
+		t.Fatalf("backticks were not replaced in alert label:\n%s", out)
 	}
 }

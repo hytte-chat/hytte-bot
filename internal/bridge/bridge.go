@@ -121,6 +121,8 @@ func (cfg *Config) Prepare() error {
 			if r.secret == "" {
 				return fmt.Errorf("route %s: environment variable %s is empty", r.Path, name)
 			}
+		} else if looksLikeUnexpandedEnv(r.Secret) {
+			return fmt.Errorf("route %s: secret %q looks like an unexpanded environment variable; use env:NAME instead", r.Path, r.Secret)
 		}
 		if r.secret == "" && !r.InsecureNoAuth {
 			return fmt.Errorf("route %s: a secret is required (or set insecure_no_auth: true for local testing)", r.Path)
@@ -196,9 +198,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "event not enabled for this route\n")
 		return
 	}
-	if id := route.adapter.delivery(r); id != "" && h.duplicate(route.Path+"|"+id) {
+	if id := route.adapter.delivery(r); id != "" && h.duplicate(route.Path+"|"+id, 24*time.Hour) {
 		w.WriteHeader(http.StatusOK)
 		io.WriteString(w, "duplicate delivery\n")
+		return
+	}
+	// A captured signed body replayed under a new delivery ID (the ID header
+	// isn't signed) is also a duplicate. Only for an hour: senders such as
+	// Alertmanager legitimately repeat an identical body later.
+	sum := sha256.Sum256(body)
+	bodyKey := route.Path + "|" + event + "|body:" + hex.EncodeToString(sum[:])
+	if h.duplicate(bodyKey, bodyDedupWindow) {
+		w.WriteHeader(http.StatusOK)
+		io.WriteString(w, "duplicate payload\n")
 		return
 	}
 
@@ -221,6 +233,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	if err := h.sender.Post(ctx, route.Channel, text); err != nil {
 		h.forget(route.adapter.delivery(r), route.Path)
+		h.mu.Lock()
+		delete(h.seen, bodyKey)
+		h.mu.Unlock()
 		h.logf("bridge: %s: posting to %s: %v", route.Path, route.Channel, err)
 		http.Error(w, "posting to hytte failed: "+err.Error(), http.StatusBadGateway)
 		return
@@ -267,11 +282,14 @@ func decodeAny(body []byte) (any, error) {
 }
 
 // duplicate reports whether id was seen in the last 24h (and records it).
-func (h *Handler) duplicate(id string) bool {
+// bodyDedupWindow is how long an identical payload counts as a replay.
+const bodyDedupWindow = time.Hour
+
+func (h *Handler) duplicate(id string, window time.Duration) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := time.Now()
-	if t, ok := h.seen[id]; ok && now.Sub(t) < 24*time.Hour {
+	if t, ok := h.seen[id]; ok && now.Sub(t) < window {
 		return true
 	}
 	if len(h.seen) > 5000 {
@@ -311,6 +329,28 @@ func hmacHex(sig string, body []byte, secret string) bool {
 
 func equalToken(got, want string) bool {
 	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
+// looksLikeUnexpandedEnv reports whether s appears to be an unexpanded
+// shell-style environment variable placeholder such as ${SECRET} or $SECRET.
+func looksLikeUnexpandedEnv(s string) bool {
+	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, "${") && strings.HasSuffix(s, "}") && len(s) > 3 {
+		return true
+	}
+	if strings.HasPrefix(s, "$") && len(s) > 1 {
+		for i := 1; i < len(s); i++ {
+			c := s[i]
+			if i == 1 && !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_') {
+				return false
+			}
+			if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // bearerOrBasic accepts "Authorization: Bearer <secret>", basic auth with

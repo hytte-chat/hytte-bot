@@ -164,7 +164,9 @@ type session struct {
 	done   chan error
 }
 
-func connect(ctx context.Context, cfgPath string, keyWait time.Duration, verbose bool) (*session, error) {
+// connect logs in. oneShot clients (send, channels) never share channel keys
+// with others: they may run without persistent pins (L-8).
+func connect(ctx context.Context, cfgPath string, keyWait time.Duration, verbose, oneShot bool) (*session, error) {
 	b, err := config.Load(cfgPath)
 	if err != nil {
 		return nil, err
@@ -173,10 +175,23 @@ func connect(ctx context.Context, cfgPath string, keyWait time.Duration, verbose
 	if err != nil {
 		return nil, err
 	}
-	var trust client.TrustStore = client.NewMemoryTrust()
+	var trust client.TrustStore
+	persistent := false
 	if p := b.PinsPath(); p != "" {
 		if trust, err = client.OpenFileTrust(p); err != nil {
 			return nil, err
+		}
+		persistent = true
+	} else {
+		pins, err := b.InlinePins()
+		if err != nil {
+			return nil, err
+		}
+		if pins == nil {
+			log.Printf("warning: no pinned user keys (set %s or re-run `hytte-bot export-key` next to pins.json); trusting keys on first sight for this run", config.EnvPins)
+			trust = client.NewMemoryTrust()
+		} else if trust, err = client.NewMemoryTrustFrom(pins); err != nil {
+			return nil, fmt.Errorf("pinned keys: %w", err)
 		}
 	}
 	logf := func(string, ...any) {}
@@ -186,6 +201,8 @@ func connect(ctx context.Context, cfgPath string, keyWait time.Duration, verbose
 	c, err := client.New(client.Config{
 		Server: b.Server, BotToken: b.Token, Identity: id, Trust: trust,
 		UserAgent: "hytte-bot/" + version, Logf: logf, KeyWait: keyWait,
+		NoFulfil: oneShot || !persistent, RequireVerified: true,
+		SeenPath: b.SeenPath(),
 	})
 	if err != nil {
 		return nil, err
@@ -279,7 +296,7 @@ func cmdSend(ctx context.Context, args []string) error {
 		return errors.New("nothing to send: give a message, pipe one on stdin, or attach --file")
 	}
 
-	s, err := connect(ctx, *cfgPath, *wait, *verbose)
+	s, err := connect(ctx, *cfgPath, *wait, *verbose, true)
 	if err != nil {
 		return err
 	}
@@ -372,7 +389,7 @@ func cmdBridge(ctx context.Context, args []string) error {
 		return fmt.Errorf("%s: %w", fs.Arg(0), err)
 	}
 
-	s, err := connect(ctx, *cfgPath, 30*time.Second, *verbose)
+	s, err := connect(ctx, *cfgPath, 30*time.Second, *verbose, false)
 	if err != nil {
 		return err
 	}
@@ -447,7 +464,7 @@ func cmdWhoami(ctx context.Context, args []string) error {
 func cmdChannels(ctx context.Context, args []string) error {
 	fs, cfgPath := newFlags("channels")
 	fs.Parse(args)
-	s, err := connect(ctx, *cfgPath, time.Second, false)
+	s, err := connect(ctx, *cfgPath, time.Second, false, true)
 	if err != nil {
 		return err
 	}
@@ -472,6 +489,15 @@ func cmdExport(args []string) error {
 	b, err := config.Load(path)
 	if err != nil {
 		return err
+	}
+	// L-8: embed the pinned user keys so CI runs start from them.
+	if p := b.PinsPath(); p != "" {
+		if data, err := os.ReadFile(p); err == nil && len(data) > 0 {
+			b.Pins = data
+		}
+	}
+	if len(b.Pins) == 0 {
+		fmt.Fprintln(os.Stderr, "Note: no pins.json yet, so CI runs will trust users' keys on first sight. Run the bot once locally (e.g. `hytte-bot channels`) first to pin them.")
 	}
 	enc, err := b.Export()
 	if err != nil {
