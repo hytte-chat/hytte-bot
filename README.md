@@ -70,6 +70,11 @@ hytte-bot export-key        # prints a base64 string for HYTTE_BOT_KEY
     HYTTE_BOT_KEY: ${{ secrets.HYTTE_BOT_KEY }}
 ```
 
+Run the bot once locally first (e.g. `hytte-bot channels`) so `export-key`
+embeds the pinned security keys of the users it talks to; without them a CI
+run trusts keys on first sight, warns, and never shares channel keys.
+`HYTTE_BOT_PINS` (a `pins.json` path or its JSON) supplies pins separately.
+
 `HYTTE_SERVER` and `HYTTE_BOT_TOKEN` override the server URL and token;
 `HYTTE_BOT_CONFIG` (or `--config`) points to another key file.
 
