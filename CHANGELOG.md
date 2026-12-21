@@ -6,6 +6,23 @@ All notable changes to hytte-bot are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Security
+- **Pinned keys for CI runs:** `hytte-bot export-key` now embeds the bot's pinned user keys, or you can supply them with the new `HYTTE_BOT_PINS` (a `pins.json` path or its JSON). Without pins, a CI run (`HYTTE_BOT_KEY`) logs a warning, trusts keys on first sight, and never shares channel keys with anyone.
+- **No key sharing from one-shot commands:** `send` and `channels` never share channel keys with other users.
+- **Verified messages only:** messages whose signature doesn't verify are dropped instead of being processed.
+- **Replay protection survives restarts:** seen message IDs are kept in `seen.json` next to `pins.json`.
+- **Webhook replays:** a signed payload sent again under a new delivery ID is ignored for one hour. Senders that repeat identical alerts later, such as Alertmanager, still get through.
+- **Alert formatting:** Alertmanager severity and label values can no longer break out of their code spans or ping users with `@mentions`.
+- **Route secrets:** a route secret that looks like an unexpanded variable (`$SECRET`, `${SECRET}`) is refused at startup; use `env:NAME`.
+
+### Changed
+- Requires `hyttechat.com/hytte` v1.2.0.
+
+### Upgrading
+- For CI bots, run the bot once locally (for example `hytte-bot channels`) and then `hytte-bot export-key` again, or set `HYTTE_BOT_PINS`, so the bot can keep sharing channel keys.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
