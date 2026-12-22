@@ -4,3 +4,5 @@ golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
 golang.org/x/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
 golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
 golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+hyttechat.com/hytte v1.3.0 h1:ct7RoeYircIP8y9xysZ9DMwZY1aEv0gK2+Fz2Or/dcw=
+hyttechat.com/hytte v1.3.0/go.mod h1:5yA2GbL+9rf2ovgblNsdeQjrNEWu5btiGeW76v3LyxU=

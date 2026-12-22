@@ -6,6 +6,14 @@ All notable changes to hytte-bot are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Added
+- **Example: slash commands and buttons** (`examples/commandbot`, hytte 1.3): a bot with `/roll`, `/whoami` (a reply only you see) and `/deploy <env>`, which posts an approval request with **Approve** / **Deny** buttons and updates it when someone clicks. Commands and clicks are encrypted to the bot and signed by the person who sent them, so the bot can trust who ran a command. It reuses the identity `hytte-bot init` saved.
+
+### Changed
+- Requires `hyttechat.com/hytte` v1.3.0.
+
 ## [0.3.0] - 2026-12-21
 
 ### Security

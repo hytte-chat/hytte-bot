@@ -117,6 +117,16 @@ User=hytte-bot
 Restart=always
 ```
 
+## Slash commands and buttons
+
+With hytte 1.3, a bot built on the Go SDK can offer slash commands, buttons and replies only the sender sees. Commands and clicks are encrypted to the bot and signed by the person who sent them, so the bot can trust who ran a command. [`examples/commandbot`](examples/commandbot) is a complete bot with `/roll`, `/whoami` and `/deploy <env>` (Approve / Deny buttons); it reuses the identity `hytte-bot init` saved:
+
+```sh
+cd examples/commandbot && go run .
+```
+
+See [the bot docs](https://docs.hyttechat.com/admin/bots/#5-slash-commands-and-buttons) for the details.
+
 ## Security notes
 
 - The key file holds the bot's token and private keys: keep it `0600`
